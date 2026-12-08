@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Badania operacyjne – trener zadań</title>
+<style>
+:root{--bg:#121212;--box:#1e1e1e;--card:#181818;--tx:#e6e6e6;--mut:#a8a8a8;--bd:#3a3a3a;--th:#262626;--blue:#4aa3e0;--btn:#2374ab;--red:#ff7b6b;--or:#f0923b;--gr:#45c07a;--fill:rgba(74,163,224,.16);--hull:rgba(69,192,122,.16)}
+body.light{--bg:#f4f6f9;--box:#fff;--card:#fafbfc;--tx:#2b2b2b;--mut:#5d6870;--bd:#cdd4da;--th:#e9edf1;--blue:#1f6fa8;--btn:#1f6fa8;--red:#b93222;--or:#c25e08;--gr:#1c7d45;--fill:rgba(31,111,168,.12);--hull:rgba(28,125,69,.14)}
+*{box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,sans-serif;margin:0;padding:15px;background:var(--bg);color:var(--tx);line-height:1.55}
+.wrap{max-width:1100px;margin:0 auto;background:var(--box);padding:20px;border-radius:8px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:2px solid var(--bd);padding-bottom:12px}
+h1{font-size:22px;margin:0}h2{font-size:19px;margin:22px 0 4px}h3{font-size:16px;color:var(--blue);margin:0 0 6px}
+.mut{color:var(--mut);font-size:14px;margin:0 0 12px}
+button{font:inherit;font-weight:600;font-size:14px;padding:9px 14px;border:1px solid var(--bd);border-radius:5px;background:var(--th);color:var(--tx);cursor:pointer}
+button:hover{border-color:var(--blue)}button.pri{background:var(--btn);color:#fff;border-color:var(--btn)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}nav button[aria-selected=true]{background:var(--btn);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;margin:6px 0}th,td{border:1px solid var(--bd);padding:5px 9px;text-align:center;font-variant-numeric:tabular-nums}th{background:var(--th);font-weight:600;font-size:14px}
+input,select{font:inherit;width:66px;padding:5px;text-align:center;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:4px}
+select{width:auto}input.w{width:110px}.q input{width:170px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:6px;padding:14px 16px;margin:12px 0}
+.q{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:6px 0}.q label{flex:1 1 330px}.q b{min-width:105px}
+.ok{color:var(--gr)}.no,.err{color:var(--red)}.hi{color:var(--or);font-weight:700}
+pre{overflow-x:auto;background:var(--bg);border:1px solid var(--bd);border-radius:4px;padding:10px;font-size:13px;line-height:1.45}
+svg{max-width:100%;height:auto;display:block}svg text{fill:var(--tx);font-size:13px;font-family:inherit}svg .s{fill:var(--mut);font-size:12px}
+tr.crit td{color:var(--red);font-weight:600}tr.best td{color:var(--or);font-weight:700}
+@media(max-width:640px){.wrap{padding:14px}.scroll svg{max-width:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>Badania operacyjne – trener zadań</h1><button id="theme">Jasny motyw</button></header>
+<nav role="tablist" id="nav"></nav>
+<main id="main"></main>
+</div>
+<script>
+'use strict';
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const E=1e-7,rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),pick=a=>a[rnd(0,a.length-1)];
+const num=s=>{s=String(s).trim().replace(',','.').replace('−','-');const m=s.match(/^(-?\d+)\s*\/\s*(\d+)$/);return m?m[1]/m[2]:s===''?NaN:Number(s)};
+const f=(v,n=3)=>v===Infinity?'∞':v===-Infinity?'−∞':String(+(Math.abs(v)<E?0:v).toFixed(n)).replace('.',',').replace('-','−');
+function fr(v){if(!isFinite(v)||Math.abs(v-Math.round(v))<E)return f(v);for(let d=2;d<=400;d++){const n=Math.round(v*d);if(Math.abs(v-n/d)<1e-9)return `${String(n).replace('-','−')}/${d} ≈ ${f(v)}`}return f(v)}
+const pt=p=>'('+p.map(v=>f(v)).join('; ')+')';
+const lin=(a,x='x')=>a.map((c,i)=>({c,i})).filter(t=>Math.abs(t.c)>E).map((t,k)=>(t.c<0?(k?' − ':'−'):(k?' + ':''))+(Math.abs(t.c)===1?'':f(Math.abs(t.c)))+x+'<sub>'+(t.i+1)+'</sub>').join('')||'0';
+const close=(s,v,tol=.011)=>Math.abs(num(s)-v)<=tol;
+const list=s=>s.split(/[\s,;→>()-]+/).filter(Boolean);
+const fail=m=>{throw new Error(m)};
+const need=(v,m)=>Number.isFinite(v)?v:fail(m);
+const tbl=(h,rows)=>`<div class="scroll"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr class="${r.c||''}">${(r.r||r).map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table></div>`;
+
+/* ---------- programowanie liniowe: przegląd wierzchołków ---------- */
+function gauss(A,b){const n=b.length,M=A.map((r,i)=>[...r,b[i]]);for(let i=0;i<n;i++){let p=i;for(let k=i+1;k<n;k++)if(Math.abs(M[k][i])>Math.abs(M[p][i]))p=k;if(Math.abs(M[p][i])<1e-10)return null;[M[i],M[p]]=[M[p],M[i]];for(let k=0;k<n;k++)if(k!==i){const t=M[k][i]/M[i][i];for(let j=i;j<=n;j++)M[k][j]-=t*M[i][j]}}return M.map((r,i)=>r[n]/r[i])}
+const dot=(a,x)=>a.reduce((s,c,i)=>s+c*x[i],0);
+const sat=(c,x)=>c.op==='<='?dot(c.a,x)<=c.b+E:dot(c.a,x)>=c.b-E;
+function vertices(cons,n){const all=[...cons];for(let i=0;i<n;i++)all.push({a:Array.from({length:n},(_,k)=>+(k===i)),op:'>=',b:0});const out=[];
+ (function go(s,ch){if(ch.length===n){const x=gauss(ch.map(c=>c.a),ch.map(c=>c.b));if(x&&all.every(c=>sat(c,x))&&!out.some(v=>v.every((q,i)=>Math.abs(q-x[i])<1e-6)))out.push(x.map(v=>Math.abs(v)<E?0:v));return}for(let i=s;i<all.length;i++)go(i+1,[...ch,all[i]])})(0,[]);return out}
+function best(c,V,max=true){let z=max?-Infinity:Infinity;V.forEach(v=>{const t=dot(c,v);if(max?t>z:t<z)z=t});return{z,X:V.filter(v=>Math.abs(dot(c,v)-z)<1e-6)}}
+function hull(P){P=[...P].sort((a,b)=>a[0]-b[0]||a[1]-b[1]);if(P.length<3)return P;const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),h=Q=>{const r=[];for(const p of Q){while(r.length>1&&cr(r[r.length-2],r[r.length-1],p)<=E)r.pop();r.push(p)}r.pop();return r};return[...h(P),...h([...P].reverse())]}
+
+/* ---------- wykres x1, x2 ---------- */
+function plot(o){const W=640,H=430,L=50,B=40,T=24,R=70,xm=o.xm,ym=o.ym,kx=(W-L-R)/xm,ky=(H-T-B)/ym,X=x=>L+x*kx,Y=y=>H-B-y*ky;
+ const step=m=>{const p=10**Math.floor(Math.log10(m/5));return[1,2,5,10].map(k=>k*p).find(s=>m/s<=10)};let sx=step(xm),sy=step(ym);if(o.pts){sx=Math.max(1,sx);sy=Math.max(1,sy)}
+ const seg=(a,b,c)=>{const P=[];const add=(x,y)=>{if(x>-E&&x<xm+E&&y>-E&&y<ym+E&&!P.some(p=>Math.hypot(p[0]-x,p[1]-y)<1e-6))P.push([x,y])};if(Math.abs(b)>E){add(0,c/b);add(xm,(c-a*xm)/b)}if(Math.abs(a)>E){add(c/a,0);add((c-b*ym)/a,ym)}return P.length>1?P:null};
+ const ln=(P,s)=>P?`<line x1="${X(P[0][0])}" y1="${Y(P[0][1])}" x2="${X(P[1][0])}" y2="${Y(P[1][1])}" ${s}/>`:'';
+ let g='';for(let i=0;i<=xm+E;i+=sx)g+=`<line x1="${X(i)}" y1="${T}" x2="${X(i)}" y2="${H-B}" stroke="var(--bd)" opacity=".5"/><text class="s" x="${X(i)}" y="${H-B+17}" text-anchor="middle">${f(i)}</text>`;
+ for(let i=sy;i<=ym+E;i+=sy)g+=`<line x1="${L}" y1="${Y(i)}" x2="${W-R}" y2="${Y(i)}" stroke="var(--bd)" opacity=".5"/><text class="s" x="${L-8}" y="${Y(i)+4}" text-anchor="end">${f(i)}</text>`;
+ if(o.poly)g+=`<polygon points="${o.poly.map(p=>X(p[0])+','+Y(p[1])).join(' ')}" fill="${o.hull?'var(--hull)':'var(--fill)'}" stroke="${o.hull?'var(--gr)':'var(--blue)'}" stroke-width="${o.hull?3:1}"/>`;
+ g+=`<path d="M${L} ${T}V${H-B}H${W-R}" fill="none" stroke="var(--mut)" stroke-width="1.5"/><text x="${L}" y="15" text-anchor="middle">x₂</text><text x="${W-R+10}" y="${H-B+17}">x₁</text>`;
+ const used=[];(o.cons||[]).forEach(c=>{const P=seg(c.a[0],c.a[1],c.b);if(!P)return;P.sort((a,b)=>b[0]-a[0]);const right=P[0][0]>xm-E;const top=!right&&P[1][1]>ym-E;let x=X(P[top?1:0][0])+(top?8:6),y=right?Y(P[0][1])+4:top?T+12:(P[0][1]<E?H-B-8:Y(P[0][1])+14);while(used.some(u=>Math.abs(u[0]-x)<42&&Math.abs(u[1]-y)<14))y-=15;used.push([x,y]);g+=ln(P,'stroke="var(--blue)" stroke-width="2"')+`<text x="${x}" y="${y}">${esc(c.n)}</text>`});
+ (o.lev||[]).forEach((z,i,a)=>g+=ln(seg(o.c[0],o.c[1],z),`stroke="var(--or)" stroke-dasharray="7 5" stroke-width="${i===a.length-1?3:1.5}"`));
+ if(o.lev){let s=o.max?1:-1,dx=s*o.c[0]/kx,dy=-s*o.c[1]/ky,l=Math.hypot(dx,dy)||1,ax=X(xm*.72),ay=Y(ym*.72);dx*=46/l;dy*=46/l;g+=`<line x1="${ax}" y1="${ay}" x2="${ax+dx}" y2="${ay+dy}" stroke="var(--or)" stroke-width="3" marker-end="url(#ar)"/><text class="s" x="${ax-dx*.2}" y="${ay-dy*.2+16}" text-anchor="middle">${o.max?'z rośnie':'z maleje'}</text>`}
+ (o.pts||[]).forEach(p=>g+=`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="5" fill="var(--tx)"/>`);
+ (o.marks||[]).forEach(m=>g+=`<circle cx="${X(m.p[0])}" cy="${Y(m.p[1])}" r="${m.b?8:5}" fill="${m.b?'var(--or)':'var(--tx)'}"/><text x="${X(m.p[0])+10}" y="${Y(m.p[1])-9}" font-weight="700">${esc(m.t)}</text>`);
+ return `<div class="scroll"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Wykres w układzie x1, x2"><defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--or)"/></marker></defs>${g}</svg></div>`}
+
+/* ---------- CPM ---------- */
+function cpm(ops){const m=new Map(ops.map(o=>[o.id,o]));if(m.size!==ops.length)fail('Nazwy operacji się powtarzają.');ops.forEach(o=>o.pr.forEach(p=>m.has(p)||fail(`Operacja ${o.id}: nie ma poprzednika „${p}”.`)));
+ const ord=[],left=new Set(m.keys());while(left.size){const k=[...left].filter(i=>m.get(i).pr.every(p=>!left.has(p)));if(!k.length)fail('W relacjach poprzedzania jest cykl.');k.forEach(i=>{ord.push(i);left.delete(i)})}
+ const suc=Object.fromEntries(ord.map(i=>[i,ops.filter(o=>o.pr.includes(i)).map(o=>o.id)]));
+ const fwd=(rel={})=>{const s={};ord.forEach(i=>s[i]=Math.max(rel[i]||0,0,...m.get(i).pr.map(p=>s[p]+m.get(p).t)));return s};
+ const es=fwd(),T=Math.max(...ord.map(i=>es[i]+m.get(i).t)),ls={};[...ord].reverse().forEach(i=>ls[i]=Math.min(T,...suc[i].map(s=>ls[s]))-m.get(i).t);
+ const r={};ord.forEach(i=>{const t=m.get(i).t;r[i]={t,es:es[i],ef:es[i]+t,ls:ls[i],lf:ls[i]+t,zc:ls[i]-es[i],zs:Math.min(T,...suc[i].map(s=>es[s]))-es[i]-t}});return{ord,suc,fwd,T,r,m}}
+function network(R){const lv={};R.ord.forEach(i=>lv[i]=Math.max(-1,...R.m.get(i).pr.map(p=>lv[p]))+1);const cols=[];R.ord.forEach(i=>(cols[lv[i]]=cols[lv[i]]||[]).push(i));const bw=118,bh=66,gx=90,gy=34,mx=Math.max(...cols.map(c=>c.length)),lng=R.ord.reduce((n,i)=>n+R.suc[i].filter(s=>lv[s]-lv[i]>1).length,0),top=lng*9+(lng?12:0),H=mx*(bh+gy)+50+top,W=cols.length*(bw+gx)-gx+20,P={};cols.forEach((c,k)=>c.forEach((i,j)=>P[i]=[10+k*(bw+gx),top+(H-top-c.length*(bh+gy)+gy)/2+j*(bh+gy)+(k%2?14:-8)]));
+ let g='',ln=0;R.ord.forEach(i=>R.suc[i].forEach(s=>{const a=P[i],b=P[s],cr=R.r[i].zc===0&&R.r[s].zc===0&&R.r[i].ef===R.r[s].es,x1=a[0]+bw,y1=a[1]+bh/2,x2=b[0]-3,y2=b[1]+bh/2;let d=`C${x1+45} ${y1} ${x2-45} ${y2} ${x2} ${y2}`;if(lv[s]-lv[i]>1){const h=6+9*ln++,u=x1+22+ln*5,w=x2-22-ln*5;d=`L${u} ${y1}L${u+12} ${h}L${w-12} ${h}L${w} ${y2}L${x2} ${y2}`}g+=`<path d="M${x1} ${y1}${d}" fill="none" stroke="${cr?'var(--red)':'var(--mut)'}" stroke-width="${cr?3:1.5}" marker-end="url(#${cr?'rc':'rn'})"/>`}));
+ R.ord.forEach(i=>{const[x,y]=P[i],d=R.r[i],c=d.zc===0?'var(--red)':'var(--blue)';g+=`<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="5" fill="var(--box)" stroke="${c}" stroke-width="2"/><text x="${x+bw/2}" y="${y+38}" text-anchor="middle" font-weight="700">${esc(i)} (${f(d.t)})</text><text class="s" x="${x+7}" y="${y+16}">${f(d.es)}</text><text class="s" x="${x+bw-7}" y="${y+16}" text-anchor="end">${f(d.ef)}</text><text class="s" x="${x+7}" y="${y+59}">${f(d.ls)}</text><text class="s" x="${x+bw-7}" y="${y+59}" text-anchor="end">${f(d.lf)}</text>`});
+ const mk=(id,c)=>`<marker id="${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`;
+ return `<div class="scroll"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sieć przedsięwzięcia"><defs>${mk('rn','var(--mut)')}${mk('rc','var(--red)')}</defs>${g}</svg></div><p class="mut">W bloku: góra NWR i NWZ, środek operacja (czas), dół NPR i NPZ. Czerwone = krytyczne.</p>`}
+function gantt(items,T,lab){const L=50,W=760,k=(W-L-20)/T,h=28,H=items.length*h+34,st=T>30?Math.ceil(T/15):T>18?2:1;let g='';for(let i=0;i<=T;i+=st)g+=`<line x1="${L+i*k}" y1="5" x2="${L+i*k}" y2="${H-24}" stroke="var(--bd)"/><text class="s" x="${L+i*k}" y="${H-8}" text-anchor="middle">${i}</text>`;items.forEach((o,j)=>{g+=`<text x="${L-10}" y="${j*h+24}" text-anchor="end">${esc(o.n)}</text><rect x="${L+o.s*k}" y="${j*h+9}" width="${o.t*k}" height="${h-8}" rx="3" fill="${o.c?'var(--red)':'var(--blue)'}"/>`});return `<div class="scroll"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${lab}">${g}</svg></div>`}
+
+/* ---------- edytory danych ---------- */
+const inp=(k,v,c='',l='')=>`<input class="${c}" data-k="${k}" value="${esc(v)}" aria-label="${esc(l||k)}">`;
+const cell=(r,k)=>$(`[data-k="${k}"]`,r).value.trim();
+const sel=(k,v,o,l)=>`<select data-k="${k}" aria-label="${l}">${o.map(x=>`<option value="${x[0]}" ${x[0]===v?'selected':''}>${x[1]}</option>`).join('')}</select>`;
+const REL=[['<=','≤'],['>=','≥']];
+
+const MOD={
+/* ===== 1 CPM ===== */
+cpm:{tab:'CPM',title:'Planowanie przedsięwzięć (CPM)',info:'Wykład 2. Poprzedników wpisuj po przecinku. Część b: jedna operacja w najpóźniejszym terminie, druga z połową pozostałego zapasu.',
+ ex:()=>({ops:[['A',5,'G'],['B',2,''],['C',8,'G'],['D',3,'B,G'],['E',4,'C,D'],['F',11,'A,B'],['G',7,'']],x:'B',y:'D'}),
+ rand(){for(let q=0;q<500;q++){const ids=[...'ABCDEFG'],ops=ids.map((id,i)=>{const pr=new Set();if(i>1)for(let k=rnd(1,2);k--;)pr.add(ids[rnd(Math.max(0,i-4),i-1)]);return[id,rnd(2,12),[...pr].sort().join(',')]});const D={ops,x:'A',y:'B'},R=cpm(this.ops(D)),nc=ids.filter(i=>R.r[i].zc>1);for(const x of nc)for(const y of nc)if(x!==y){const e=R.fwd({[x]:R.r[x].ls});if(e[y]>R.r[y].es&&R.r[y].ls-e[y]>1&&(R.r[y].ls-e[y])%2===0)return{...D,x,y}}}return this.ex()},
+ ops:D=>D.ops.map(o=>({id:o[0],t:+o[1],pr:list(o[2].toUpperCase())})),
+ form:D=>`<div class="scroll"><table><tr><th>Operacja</th><th>Czas</th><th>Poprzednie</th></tr>${D.ops.map(o=>`<tr class="d"><td>${inp('id',o[0],'','Operacja')}</td><td>${inp('t',o[1],'','Czas')}</td><td>${inp('p',o[2],'w','Poprzednie')}</td></tr>`).join('')}</table></div><div class="row"><button data-add>+ operacja</button> najpóźniej: ${inp('x',D.x,'','Operacja w najpóźniejszym terminie')} połowa zapasu: ${inp('y',D.y,'','Operacja z połową zapasu')}</div><p class="mut">Wiersz z pustą nazwą jest pomijany.</p>`,
+ add:D=>D.ops.push(['','','']),
+ read:r=>({ops:$$('tr.d',r).map(t=>[cell(t,'id').toUpperCase(),cell(t,'t').replace(',','.'),cell(t,'p').toUpperCase()]),x:cell(r,'x').toUpperCase(),y:cell(r,'y').toUpperCase()}),
+ solve(D){D={...D,ops:D.ops.filter(o=>o[0])};if(!D.ops.length)fail('Wpisz operacje.');D.ops.forEach(o=>(o[1]!==''&&+o[1]>0)||fail(`Operacja ${o[0]}: podaj dodatni czas.`));const R=cpm(this.ops(D)),{x,y}=D,r=R.r;if(!r[x]||!r[y]||x===y)fail('W części b wskaż dwie różne operacje z tabeli.');
+  const e1=R.fwd({[x]:r[x].ls}),rem=r[y].ls-e1[y],sy=e1[y]+rem/2,S=R.fwd({[x]:r[x].ls,[y]:sy}),ids=D.ops.map(o=>o[0]),cr=ids.filter(i=>r[i].zc===0);
+  const why=i=>R.m.get(i).pr.length?`max(${R.m.get(i).pr.map(p=>`${esc(p)}: ${f(r[p].ef)}`).join(', ')})`:'start';
+  const whyL=i=>R.suc[i].length?`min(${R.suc[i].map(p=>`${esc(p)}: ${f(r[p].ls)}`).join(', ')})`:'T<sub>min</sub>';
+  return{q:[['T<sub>min</sub>',s=>close(s,R.T)],...[x,y].flatMap(i=>[[`Zapas całkowity ${esc(i)}`,s=>close(s,r[i].zc)],[`Zapas swobodny ${esc(i)}`,s=>close(s,r[i].zs)]]),[`b) Start operacji ${esc(y)}`,s=>close(s,sy)],[`b) Starty po kolei: ${ids.map(esc).join(', ')} (oddziel spacją)`,s=>{const a=s.trim().split(/\s+/);return a.length===ids.length&&ids.every((i,k)=>close(a[k],S[i]))}]],
+  steps:[['W przód: najwcześniejsze terminy','<p>NWR = największe NWZ poprzedników, NWZ = NWR + czas.</p>'+tbl(['Operacja','NWR skąd','NWR','NWZ'],R.ord.map(i=>[esc(i),why(i),f(r[i].es),f(r[i].ef)]))+`<p>T<sub>min</sub> = największe NWZ = <span class="hi">${f(R.T)}</span></p>`],
+  ['Wstecz: najpóźniejsze terminy','<p>NPZ = najmniejsze NPR następników (bez następników: T<sub>min</sub>), NPR = NPZ − czas.</p>'+tbl(['Operacja','NPZ skąd','NPZ','NPR'],[...R.ord].reverse().map(i=>[esc(i),whyL(i),f(r[i].lf),f(r[i].ls)]))],
+  ['Zapasy','<p>ZC = NPR − NWR. ZS = najmniejsze NWR następników − NWZ.</p>'+tbl(['Operacja','ZC','ZS'],ids.map(i=>({c:r[i].zc===0?'crit':'',r:[esc(i),f(r[i].zc),f(r[i].zs)]})))+`<p>Operacje krytyczne: <span class="hi">${cr.map(esc).join(', ')}</span></p>`],
+  ['Sieć przedsięwzięcia (reprezentacja wierzchołkowa)',network(R)],
+  ['b) Terminy z dodatkowymi warunkami',`<p>1. ${esc(x)} startuje najpóźniej jak można: NPR = <b>${f(r[x].ls)}</b>, koniec ${f(r[x].lf)}.</p><p>2. Najwcześniejszy start ${esc(y)} wynosi teraz ${f(e1[y])}, a NPR = ${f(r[y].ls)}. Pozostały zapas to ${f(rem)}, połowa to ${f(rem/2)}, więc start ${esc(y)} = ${f(e1[y])} + ${f(rem/2)} = <b>${f(sy)}</b>.</p><p>3. Reszta startuje najwcześniej, jak pozwalają poprzednicy:</p>`+tbl(['Operacja',...ids.map(esc)],[['Start',...ids.map(i=>f(S[i]))],['Koniec',...ids.map(i=>f(S[i]+r[i].t))]])+gantt(ids.map(i=>({n:i,s:S[i],t:r[i].t,c:r[i].zc===0})),R.T,'Harmonogram')]]}}},
+
+/* ===== 2 całkowitoliczbowe ===== */
+int:{tab:'Całkowitoliczbowe',title:'Programowanie całkowitoliczbowe i powłoka wypukła',info:'Wykład 4. Dwie zmienne, x₁, x₂ ≥ 0 i całkowite. Puste wiersze ograniczeń są pomijane.',
+ ex:()=>({m:'min',c:[3,1],k:[[4,3,'<=',18],[4,1,'>=',6],[1,1,'>=',2],['','','<=','']]}),
+ rand(){for(let q=0;q<800;q++){const D={m:pick(['min','max']),c:[rnd(1,5),rnd(1,5)],k:[[rnd(2,5),rnd(2,5),'<=',rnd(14,26)],[rnd(1,5),rnd(1,4),'>=',rnd(4,8)],[rnd(1,2),rnd(1,3),D0(),rnd(2,9)],['','','<=','']]};const r=this.core(D,1);if(r&&r.P.length>6&&r.P.length<22&&r.b.X.length===1&&Math.abs(r.b.z-r.l.z)>.1)return D}return this.ex();function D0(){return pick(['<=','>='])}},
+ form:D=>`<div class="row">${sel('m',D.m,[['min','min'],['max','max']],'Kierunek')} x₀ = ${inp('c1',D.c[0])} x₁ + ${inp('c2',D.c[1])} x₂</div>${D.k.map(k=>`<div class="row k">${inp('a1',k[0])} x₁ + ${inp('a2',k[1])} x₂ ${sel('o',k[2],REL,'Znak')} ${inp('b',k[3])}</div>`).join('')}<button data-add>+ ograniczenie</button>`,
+ add:D=>D.k.push(['','','<=','']),
+ read:r=>({m:cell(r,'m'),c:[num(cell(r,'c1')),num(cell(r,'c2'))],k:$$('.k',r).map(k=>[cell(k,'a1'),cell(k,'a2'),cell(k,'o'),cell(k,'b')])}),
+ core(D,quiet){const bad=m=>{if(quiet)return null;fail(m)},C=D.k.filter(k=>k[0]!==''||k[1]!==''||k[3]!=='').map((k,i)=>({a:[num(k[0]===''?0:k[0]),num(k[1]===''?0:k[1])],op:k[2],b:num(k[3]),n:`(${i+1})`}));if([...D.c,...C.flatMap(c=>[...c.a,c.b])].some(v=>!Number.isFinite(v)))return bad('Uzupełnij liczby we współczynnikach.');const N=80,P=[];for(let i=0;i<=N;i++)for(let j=0;j<=N;j++)if(C.every(c=>sat(c,[i,j])))P.push([i,j]);if(!P.length)return bad('Brak całkowitych rozwiązań dopuszczalnych.');if(P.some(p=>p[0]===N||p[1]===N))return bad('Zbiór jest nieograniczony albo za duży do narysowania (limit 80).');const V=vertices(C,2);return{C,P,V,b:best(D.c,P,D.m==='max'),l:best(D.c,V,D.m==='max'),H:hull(P)}},
+ solve(D){const r=this.core(D),mx=D.m==='max',xs=[...new Set(r.P.map(p=>p[0]))],xm=Math.ceil(Math.max(...r.V.map(v=>v[0]),...xs))+1,ym=Math.ceil(Math.max(...r.V.map(v=>v[1]),...r.P.map(p=>p[1])))+1,b=r.b.X[0],zs=[...r.P].sort((p,q)=>(dot(D.c,p)-dot(D.c,q))*(mx?-1:1));
+  const ed=r.H.length>2?r.H.map((p,i)=>{const q=r.H[(i+1)%r.H.length];let a=p[1]-q[1],c=q[0]-p[0];const gc=(u,v)=>v?gc(v,u%v):Math.abs(u),g=gc(a,c)||1;a/=g;c/=g;let d=a*p[0]+c*p[1],o='≥';if(a<=0&&c<=0){a=-a;c=-c;d=-d;o='≤'}return`<li>od ${pt(p)} do ${pt(q)}: ${lin([a,c])} ${o} ${f(d)}</li>`}).join(''):'';
+  return{q:[['a) Ile jest rozwiązań dopuszczalnych?',s=>close(s,r.P.length,.001)],['b) Optymalne x₁ i x₂ (oddziel spacją)',s=>{const a=s.trim().split(/[\s;]+/).map(num);return r.b.X.some(x=>x[0]===a[0]&&x[1]===a[1])}],['b) Wartość funkcji celu',s=>close(s,r.b.z,.001)],['c) Ile wierzchołków ma powłoka wypukła?',s=>close(s,r.H.length,.001)]],
+  steps:[['a) Wszystkie punkty dopuszczalne','<p>Dla każdego całkowitego x₁ wyznacz z ograniczeń dozwolone x₂.</p>'+tbl(['x₁','dozwolone x₂'],xs.map(x=>[x,r.P.filter(p=>p[0]===x).map(p=>p[1]).join(', ')]))+`<p>Razem: <span class="hi">${r.P.length}</span> punktów. Linie to ${r.C.map(c=>`${c.n} ${lin(c.a)} ${c.op==='<='?'≤':'≥'} ${f(c.b)}`).join('; ')}.</p>`+plot({xm,ym,cons:r.C,pts:r.P,poly:hull(r.V)})],
+  ['b) Optimum','<p>Wstaw punkty do funkcji celu. Najlepsze z nich:</p>'+tbl(['(x₁; x₂)','x₀'],zs.slice(0,6).map(p=>({c:r.b.X.includes(p)?'best':'',r:[pt(p),f(dot(D.c,p))]})))+`<p>Optimum: <span class="hi">${r.b.X.map(pt).join(' oraz ')}, x₀ = ${f(r.b.z)}</span></p><p>Dla porównania relaksacja liniowa daje ${r.l.X.map(pt).join(', ')} i x₀ = ${fr(r.l.z)}. Wynik całkowity nigdy nie jest od niej lepszy.</p>`],
+  ['c) Powłoka wypukła',`<p>To najmniejszy wypukły wielokąt zawierający wszystkie punkty całkowite. Wierzchołki: <span class="hi">${r.H.map(pt).join(', ')}</span>.</p><ul>${ed}</ul>`+plot({xm,ym,cons:r.C,pts:r.P,poly:r.H,hull:1,marks:[{p:b,b:1,t:'opt'}]})]]}}},
+
+/* ===== 3 plecak ===== */
+dp:{tab:'Programowanie dynamiczne',title:'Wybór zadań na procesorze (problem plecakowy)',info:'Wykład 5. Stan to zajęty czas, decyzja u = 1 oznacza wykonanie zadania. Do 7 zadań.',
+ ex:()=>({b:50,it:[[40,50],[20,30],[30,40],[10,60],[15,50]]}),
+ rand(){for(let q=0;q<300;q++){const D={b:rnd(8,12)*5,it:Array.from({length:5},()=>[rnd(2,8)*5,rnd(2,7)*10])},r=this.core(D);if(r.sol.length===1&&r.sol[0].length>1&&r.sol[0].length<5)return D}return this.ex()},
+ form:D=>`<div class="scroll"><table><tr><th>Zadanie</th>${D.it.map((_,i)=>`<th>${i+1}</th>`).join('')}</tr><tr><th>Czas p</th>${D.it.map(i=>`<td>${inp('p',i[0])}</td>`).join('')}</tr><tr><th>Zysk z</th>${D.it.map(i=>`<td>${inp('z',i[1])}</td>`).join('')}</tr></table></div><div class="row">Dostępny czas: ${inp('b',D.b)} <button data-add>+ zadanie</button><button data-del>− zadanie</button></div>`,
+ add:D=>D.it.length<7&&D.it.push(['','']),del:D=>D.it.length>1&&D.it.pop(),
+ read:r=>{const p=$$('[data-k=p]',r),z=$$('[data-k=z]',r);return{b:num(cell(r,'b')),it:p.map((e,i)=>[num(e.value),num(z[i].value)].map(v=>Number.isNaN(v)?'':v))}},
+ core(D){const n=D.it.length;let st=new Map([[0,{v:0}]]);const S=[st],A=[];for(let k=0;k<n;k++){const nx=new Map();[...st.keys()].sort((a,b)=>a-b).forEach(t=>[0,1].forEach(u=>{const t2=t+u*D.it[k][0];if(t2>D.b+E)return;const v=st.get(t).v+u*D.it[k][1];A.push({k,t,t2,u});if(!nx.has(t2)||nx.get(t2).v<v)nx.set(t2,{v,from:t,u})}));S.push(st=nx)}
+  let z=Math.max(...[...st.values()].map(s=>s.v)),sol=[];for(let m=0;m<1<<n;m++){const I=D.it.map((_,i)=>i).filter(i=>m>>i&1);if(I.reduce((s,i)=>s+D.it[i][0],0)<=D.b&&I.reduce((s,i)=>s+D.it[i][1],0)===z)sol.push(I.map(i=>i+1))}
+  const path=[];let t=[...st.keys()].filter(q=>st.get(q).v===z).sort((a,b)=>a-b)[0];path[n]=t;for(let k=n;k>0;k--)path[k-1]=t=S[k].get(t).from;return{S,A,z,sol,path}},
+ solve(D){need(D.b,'Podaj dostępny czas.');D.it.forEach((i,k)=>i.every(v=>v!==''&&v>0)||fail(`Zadanie ${k+1}: podaj dodatni czas i zysk.`));const r=this.core(D),n=D.it.length,ch=D.it.map((_,k)=>r.path[k+1]>r.path[k]?1:0),I=ch.map((u,i)=>u?i+1:0).filter(Boolean),same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
+  const all=[...new Set(r.S.flatMap(s=>[...s.keys()]))].sort((a,b)=>a-b),gx=150,rh=Math.max(34,Math.min(44,480/all.length)),H=all.length*rh+50,W=n*gx+130,X=k=>60+k*gx,Y=t=>H-40-all.indexOf(t)*rh;
+  let g='';const on=a=>r.path[a.k]===a.t&&r.path[a.k+1]===a.t2&&ch[a.k]===a.u;[...r.A].sort((a,b)=>on(a)-on(b)).forEach(a=>g+=`<line x1="${X(a.k)+27}" y1="${Y(a.t)}" x2="${X(a.k+1)-27}" y2="${Y(a.t2)}" stroke="${on(a)?'var(--or)':'var(--mut)'}" stroke-width="${on(a)?4:1.2}" ${a.u?'':'stroke-dasharray="5 4"'}/>`);
+  r.S.forEach((s,k)=>{g+=`<text class="s" x="${X(k)}" y="${H-8}" text-anchor="middle">${k?'po zad. '+k:'start'}</text>`;s.forEach((v,t)=>g+=`<rect x="${X(k)-27}" y="${Y(t)-13}" width="54" height="26" rx="13" fill="var(--box)" stroke="${r.path[k]===t?'var(--or)':'var(--blue)'}" stroke-width="${r.path[k]===t?3:1.5}"/><text class="s" x="${X(k)}" y="${Y(t)+4}" text-anchor="middle">${f(t)} | ${f(v.v)}</text>`)});
+  const graph=`<div class="scroll"><svg style="max-width:none" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Graf przejść między stanami">${g}</svg></div><p class="mut">W węźle: zajęty czas | największy zysk. Linia ciągła u = 1, przerywana u = 0, pomarańczowa = optymalna trajektoria.</p>`;
+  return{q:[['Które zadania wykonać? (numery)',s=>{const a=list(s).map(Number).sort((x,y)=>x-y);return r.sol.some(o=>same(a,o))}],['Maksymalny zysk',s=>close(s,r.z,.001)]],
+  steps:[['Etapy, stany, decyzje',`<p>Etap k = decyzja o zadaniu k. Stan x<sub>k</sub> = czas zajęty po etapie k, x<sub>0</sub> = 0. Decyzja u<sub>k</sub> ∈ {0, 1}.</p><p>x<sub>k</sub> = x<sub>k−1</sub> + p<sub>k</sub>u<sub>k</sub> ≤ ${f(D.b)}</p><p>Równanie Bellmana (w przód): V<sub>k</sub>(x) = max{ V<sub>k−1</sub>(x), V<sub>k−1</sub>(x − p<sub>k</sub>) + z<sub>k</sub> }</p>`],
+  ['Wartości po kolejnych etapach',r.S.slice(1).map((s,k)=>`<p><b>Zadanie ${k+1}</b> (p = ${f(D.it[k][0])}, z = ${f(D.it[k][1])})</p>`+tbl(['stan x',...[...s.keys()].sort((a,b)=>a-b).map(t=>f(t))],[['V',...[...s.keys()].sort((a,b)=>a-b).map(t=>f(s.get(t).v))],['u',...[...s.keys()].sort((a,b)=>a-b).map(t=>s.get(t).u)]])).join('')],
+  ['a) Graf przejść i optymalna trajektoria',graph],
+  ['Odpowiedź',`<p>Trajektoria stanów: ${r.path.map(t=>f(t)).join(' → ')}. Wykonaj zadania <span class="hi">${I.join(', ')||'żadne'}</span>, czas ${f(r.path[n])} z ${f(D.b)}, zysk <span class="hi">${f(r.z)}</span>.</p>${r.sol.length>1?`<p>Równie dobre zestawy: ${r.sol.filter(s=>!same(s,I)).map(s=>s.join(', ')).join(' | ')}.</p>`:''}`],
+  ['b) Model programowania całkowitoliczbowego',`<p>x<sub>j</sub> = 1, gdy zadanie j jest wykonywane, inaczej 0.</p><p>max z = ${lin(D.it.map(i=>i[1]))}</p><p>${lin(D.it.map(i=>i[0]))} ≤ ${f(D.b)}</p><p>${D.it.map((_,i)=>`x<sub>${i+1}</sub>`).join(', ')} ∈ {0, 1}</p><p class="mut">Równoważnie: 0 ≤ x<sub>j</sub> ≤ 1 i x<sub>j</sub> całkowite.</p>`]]}}},
+
+/* ===== 4 Moore ===== */
+moore:{tab:'Szeregowanie (Moore)',title:'Minimalizacja liczby zadań opóźnionych: 1 || ΣUj',info:'Wykład 7, algorytm Moore’a (Hodgsona).',
+ ex:()=>({it:[[5,7],[11,30],[10,40],[1,10],[9,20],[7,25],[4,14],[9,55],[10,45],[8,34]]}),
+ rand(){for(let q=0;q<300;q++){const D={it:Array.from({length:8},()=>[rnd(1,12),rnd(6,50)])},l=this.core(D).late.length;if(l>1&&l<4&&new Set(D.it.map(i=>i[1])).size===8)return D}return this.ex()},
+ form:D=>`<div class="scroll"><table><tr><th>Zadanie</th>${D.it.map((_,i)=>`<th>${i+1}</th>`).join('')}</tr><tr><th>Czas p</th>${D.it.map(i=>`<td>${inp('p',i[0])}</td>`).join('')}</tr><tr><th>Termin d</th>${D.it.map(i=>`<td>${inp('z',i[1])}</td>`).join('')}</tr></table></div><div class="row"><button data-add>+ zadanie</button><button data-del>− zadanie</button></div>`,
+ add:D=>D.it.length<14&&D.it.push(['','']),del:D=>D.it.length>1&&D.it.pop(),
+ read:r=>{const p=$$('[data-k=p]',r),z=$$('[data-k=z]',r);return{it:p.map((e,i)=>[num(e.value),num(z[i].value)].map(v=>Number.isNaN(v)?'':v))}},
+ core(D){const edd=D.it.map((i,k)=>({n:k+1,p:i[0],d:i[1]})).sort((a,b)=>a.d-b.d||a.n-b.n);let cur=[...edd];const late=[],it=[];for(;;){let t=0;const C=cur.map(j=>t+=j.p),k=cur.findIndex((j,i)=>C[i]>j.d+E);if(k<0){it.push({cur:[...cur],C,k});break}let m=0;for(let i=1;i<=k;i++)if(cur[i].p>cur[m].p)m=i;it.push({cur:[...cur],C,k,rm:cur[m]});late.push(cur[m]);cur.splice(m,1)}return{edd,late,it,ok:cur}},
+ solve(D){D.it.forEach((i,k)=>(i[0]!==''&&i[0]>0&&i[1]!==''&&i[1]>=0)||fail(`Zadanie ${k+1}: podaj czas i termin.`));const r=this.core(D),ord=[...r.ok,...r.late];let t=0;const fin=ord.map(j=>({n:'Z'+j.n,s:t,t:j.p,e:t+=j.p,c:t>j.d,j}));
+  return{q:[['Minimalna liczba zadań opóźnionych',s=>close(s,r.late.length,.001)],['Kolejność wykonania (numery, spacja)',s=>{const a=list(s).map(Number);if(a.length!==D.it.length||new Set(a).size!==a.length||a.some(v=>!D.it[v-1]))return false;let c=0,l=0;a.forEach(v=>{c+=D.it[v-1][0];if(c>D.it[v-1][1])l++});return l===r.late.length}]],
+  steps:[['Uporządkuj według terminów (EDD)',`<p>Niemalejące d<sub>j</sub>: <span class="hi">${r.edd.map(j=>j.n).join(', ')}</span></p>`],...r.it.map((s,i)=>[s.k<0?'Brak spóźnionych – koniec':`Iteracja ${i+1}`,tbl(['Zadanie',...s.cur.map(j=>j.n)],[['p',...s.cur.map(j=>f(j.p))],['Koniec C',...s.C.map((c,q)=>q===s.k?`<span class="no">${f(c)}</span>`:f(c))],['d',...s.cur.map(j=>f(j.d))]])+(s.k<0?'<p>Każde C ≤ d.</p>':`<p>Pierwsze spóźnione: zadanie ${s.cur[s.k].n} (C = ${f(s.C[s.k])} > d = ${f(s.cur[s.k].d)}). Spośród zadań od początku do niego włącznie najdłuższe jest zadanie <span class="hi">${s.rm.n}</span> (p = ${f(s.rm.p)}). Usuń je i przenieś na koniec.</p>`)]),
+  ['Odpowiedź',`<p>Kolejność: <span class="hi">${ord.map(j=>j.n).join(', ')}</span>. Opóźnione: ${r.late.length?`${r.late.length} (zadania ${r.late.map(j=>j.n).join(', ')})`:'żadne'}.</p>`+gantt(fin,t,'Uszeregowanie')+'<p class="mut">Czerwone = opóźnione. Kolejność opóźnionych na końcu jest dowolna.</p>']]}}},
+
+/* ===== 5 laboratorium PL ===== */
+lp:{tab:'Programowanie liniowe',title:'Laboratorium 3: programowanie liniowe',info:'Wykład 3. Punkty A–G z kartki. Produkcja w tys. sztuk, więc zysk w tys. zł.',
+ ex:()=>({a:[[7,1,1],[2,4,8],[3,5,9],[2,2,8]],b:[45,60,70],c:[6,2,3,7],n:16}),
+ rand(){for(let q=0;q<2000;q++){const D={a:Array.from({length:4},()=>[rnd(1,9),rnd(1,6),rnd(1,9)]),b:[0,0,0].map(()=>rnd(8,16)*5),c:[0,0,0,0].map(()=>rnd(2,9)),n:0},r=this.core(D);if(r.Q.X.length>1||r.Q.X[0].some(v=>v<.5)||!isFinite(r.I[1])||r.I[1]>30||r.I[0]<.1||r.Q2.X.length>1)continue;D.n=Math.ceil(r.I[1])+rnd(2,8);return D}return this.ex()},
+ form:D=>`<div class="scroll"><table><tr><th>Wyrób</th><th>M1</th><th>M2</th><th>M3</th><th>Zysk c</th></tr>${D.a.map((r,i)=>`<tr class="d"><th>W${i+1}</th>${r.map((v,k)=>`<td>${inp('m'+k,v)}</td>`).join('')}<td>${inp('c',D.c[i])}</td></tr>`).join('')}<tr class="l"><th>Dostępne godz.</th>${D.b.map((v,k)=>`<td>${inp('m'+k,v)}</td>`).join('')}<td></td></tr></table></div><div class="row">Nowe c1 w punkcie C: ${inp('n',D.n)}</div>`,
+ read:r=>({a:$$('tr.d',r).map(t=>[0,1,2].map(k=>num(cell(t,'m'+k)))),b:[0,1,2].map(k=>num(cell($('tr.l',r),'m'+k))),c:$$('tr.d',r).map(t=>num(cell(t,'c'))),n:num(cell(r,'n'))}),
+ cons:(D,n)=>[0,1,2].map(k=>({a:D.a.slice(0,n).map(r=>r[k]),op:'<=',b:D.b[k],n:'M'+(k+1)})),
+ range(c,V,Q,j){let lo=-Infinity,hi=Infinity;V.forEach(v=>{const d=Q[j]-v[j],rest=c.reduce((s,q,i)=>i===j?s:s+q*(v[i]-Q[i]),0);if(Math.abs(d)<1e-7)return;d>0?lo=Math.max(lo,rest/d):hi=Math.min(hi,rest/d)});return[lo,hi]},
+ core(D){const C=this.cons(D,2),V=vertices(C,2),c=D.c.slice(0,2),Q=best(c,V),C2=this.cons(D,4),V2=vertices(C2,4),Q2=best(D.c,V2);return{C,V,c,Q,I:this.range(c,V,Q.X[0],0),C2,V2,Q2}},
+ solve(D){if([...D.a.flat(),...D.b,...D.c,D.n].some(v=>!Number.isFinite(v)||v<0))fail('Uzupełnij wszystkie pola liczbami nieujemnymi.');if(D.a.some(r=>r.every(v=>v===0)))fail('Każdy wyrób musi używać choć jednej maszyny.');if(D.b.some(v=>v<=0)||D.c.some(v=>v<=0))fail('Limity maszyn i zyski muszą być dodatnie.');
+  const r=this.core(D),Q=r.Q.X[0],cn=[D.n,D.c[1]],N=best(cn,r.V),still=Math.abs(dot(cn,Q)-N.z)<1e-6,H=hull(r.V),xm=Math.max(...r.V.map(v=>v[0]))*1.3,ym=Math.max(...r.V.map(v=>v[1]))*1.3,nm=H.map((p,i)=>'OABCDEFG'[i]),act=r.C.filter(c=>Math.abs(dot(c.a,Q)-c.b)<1e-6);
+  const q2=r.Q2.X[0],j=q2.findIndex(v=>v>E),I2=this.range(D.c,r.V2,q2,j),P=[];for(let x=0;x<=Math.max(...r.V.map(v=>v[0]))+E;x++)for(let y=0;y<=Math.max(...r.V.map(v=>v[1]))+E;y++)if(r.C.every(c=>sat(c,[x,y])))P.push([x,y]);const G=best(r.c,P);
+  const du=[0,1].map(i=>({a:D.a[i],op:'>=',b:D.c[i]})),U=best(D.b,vertices(du,3),false);
+  const two=s=>s.trim().split(/[\s;]+/),is=(s,X)=>X.some(x=>two(s).length===x.length&&x.every((v,i)=>close(two(s)[i],v)));
+  const mod=n=>`<p>${lin(D.c.slice(0,n))} → max</p>`+this.cons(D,n).map(c=>`<p>${lin(c.a)} ≤ ${f(c.b)} &nbsp;(${c.n})</p>`).join('')+`<p>${Array.from({length:n},(_,i)=>`x<sub>${i+1}</sub>`).join(', ')} ≥ 0</p>`;
+  const ampl=`set WYROBY;\nset MASZYNY;\nparam czas {WYROBY, MASZYNY} >= 0;\nparam dostepne {MASZYNY} >= 0;\nparam c {WYROBY};\nvar x {WYROBY} >= 0;\nmaximize Zysk: sum {i in WYROBY} c[i] * x[i];\nsubject to Limit {m in MASZYNY}:\n    sum {i in WYROBY} czas[i,m] * x[i] <= dostepne[m];`;
+  const dat=n=>`data;\nset WYROBY := ${D.a.slice(0,n).map((_,i)=>'W'+(i+1)).join(' ')};\nset MASZYNY := M1 M2 M3;\nparam czas: M1 M2 M3 :=\n${D.a.slice(0,n).map((a,i)=>`  W${i+1}  ${a.join('  ')}`).join('\n')};\nparam dostepne := ${D.b.map((v,i)=>`M${i+1} ${v}`).join('  ')};\nparam c := ${D.c.slice(0,n).map((v,i)=>`W${i+1} ${v}`).join('  ')};`;
+  const dz=r.Q2.z-r.Q.z;
+  return{q:[['B) Q1: x₁ i x₂ (oddziel spacją)',s=>is(s,r.Q.X)],['B) Zysk dla Q1',s=>close(s,r.Q.z)],[`C) O ile większy zysk przy c1 = ${f(D.n)}?`,s=>close(s,N.z-dot(cn,Q))],...(isFinite(r.I[0])?[['D) c1_min',s=>close(s,r.I[0])]]:[]),...(isFinite(r.I[1])?[['D) c1_max',s=>close(s,r.I[1])]]:[]),['E) Zysk dla Q2',s=>close(s,r.Q2.z)],['G) Zysk całkowitoliczbowy',s=>close(s,G.z)]],
+  steps:[['A) Model','<p>x₁, x₂ – wielkość produkcji W1 i W2 [tys. szt.], zysk w tys. zł.</p>'+mod(2)],
+  ['B1) Metoda graficzna',`<p>Proste rysujesz z przecięć z osiami:</p><ul>${r.C.map(c=>`<li>${c.n}: ${c.a[0]?`(${f(c.b/c.a[0])}; 0)`:'nie przecina osi x₁'} i ${c.a[1]?`(0; ${f(c.b/c.a[1])})`:'nie przecina osi x₂'}</li>`).join('')}</ul>`+plot({xm,ym,cons:r.C,poly:H,c:r.c,max:1,lev:[r.Q.z/3,r.Q.z*2/3,r.Q.z],marks:H.map((p,i)=>({p,t:nm[i],b:r.Q.X.includes(p)}))})+tbl(['Wierzchołek','x₁','x₂','zysk'],H.map((p,i)=>({c:r.Q.X.includes(p)?'best':'',r:[nm[i],fr(p[0]),fr(p[1]),fr(dot(r.c,p))]})))+`<p>Q1 = <span class="hi">${pt(Q)}</span>, zysk <span class="hi">${fr(r.Q.z)}</span> tys. zł.${act.length>1?` Punkt wyznaczasz z układu ${act.map(c=>`${lin(c.a)} = ${f(c.b)}`).join(' i ')}.`:''}</p>${r.Q.X.length>1?'<p>Optymalna jest cała krawędź między zaznaczonymi wierzchołkami.</p>':''}`],
+  ['B2) AMPL',`<p>lab.mod</p><pre>${esc(ampl)}</pre><p>p1.dat</p><pre>${esc(dat(2))}</pre><p>Konsola</p><pre>reset;\nmodel lab.mod;\ndata p1.dat;\noption solver cplex;\nsolve;\ndisplay x, Zysk;</pre>`],
+  [`C) Zmiana c1 na ${f(D.n)}`,`<p>Q1 przy nowych cenach: ${f(D.n)}·${f(Q[0])} + ${f(D.c[1])}·${f(Q[1])} = ${f(dot(cn,Q))}.</p>${still?'<p class="hi">Q1 nadal jest optymalne, różnica wynosi 0.</p>':`<p>Q1 nie jest już optymalne. Nowy plan Q1C = <span class="hi">${N.X.map(pt).join(' lub ')}</span> daje ${f(N.z)}, czyli o <span class="hi">${f(N.z-dot(cn,Q))}</span> tys. zł więcej.</p>`}<p class="mut">Oba plany porównuj przy nowych cenach. AMPL: let c["W1"] := ${D.n}; solve;</p>`],
+  ['D) Przedział c1',`<p>Q1 pozostaje optymalne, dopóki żaden inny wierzchołek nie daje większego zysku. Na granicy prosta zysku jest równoległa do krawędzi przy Q1:</p><ul>${act.filter(c=>c.a[1]).map(c=>`<li>${c.n}: c1/${f(D.c[1])} = ${f(c.a[0])}/${f(c.a[1])}, czyli c1 = ${fr(D.c[1]*c.a[0]/c.a[1])}</li>`).join('')}</ul><p>c1 ∈ <span class="hi">[${f(r.I[0])}; ${f(r.I[1])}]</span></p><p class="mut">D1: sprawdź w AMPL dwie wartości różniące się o nie więcej niż 0,01 po obu stronach każdej granicy.</p>`],
+  ['E) Cztery wyroby',mod(4)+`<p>Q2 = <span class="hi">${r.Q2.X.map(pt).join(' lub ')}</span>, zysk <span class="hi">${f(r.Q2.z)}</span> tys. zł (${dz>1e-6?`o ${f(dz)} więcej niż Q1`:'tyle samo co Q1'}).</p><p>Zysk nie może spaść, bo Q1 z x₃ = x₄ = 0 nadal jest dopuszczalne. W3 ${q2[2]>E?'wchodzi':'nie wchodzi'} do planu, W4 ${q2[3]>E?'wchodzi':'nie wchodzi'}.</p><pre>${esc(dat(4))}</pre>`],
+  [`F) Przedział c${j+1}`,`<p>Pierwsza niezerowa zmienna w Q2 to x${j+1}. Q2 jest optymalne dla c${j+1} ∈ <span class="hi">[${f(I2[0])}; ${f(I2[1])}]</span>.</p><p class="mut">Na kartce wyznaczasz to eksperymentalnie, jak w D1.</p>`],
+  ['G) Rozwiązanie całkowite',`<p>W modelu zmieniasz jedną linię:</p><pre>var x {WYROBY} integer &gt;= 0;</pre><p>Optimum: <span class="hi">${G.X.map(pt).join(' oraz ')}</span>, zysk <span class="hi">${f(G.z)}</span> tys. zł, nie więcej niż ${f(r.Q.z)} bez tego warunku.</p>`],
+  ['Dodatkowo: zadanie dualne',`<p>${lin(D.b,'u')} → min</p>${du.map(c=>`<p>${lin(c.a,'u')} ≥ ${f(c.b)}</p>`).join('')}<p>u<sub>1</sub>, u<sub>2</sub>, u<sub>3</sub> ≥ 0</p><p>Rozwiązanie: ${U.X.map(pt).join(' lub ')}, wartość ${f(U.z)}. To tyle samo co zysk Q1, więc masz sprawdzenie wyniku.</p>`]]}}}
+};
+
+/* ---------- interfejs ---------- */
+const ST={};let cur='lp';const ORDER=['lp','cpm','int','dp','moore'];
+function show(k){cur=k;const M=MOD[k],S=ST[k]=ST[k]||{D:M.ex(),n:0};$('#nav').innerHTML=ORDER.map(i=>`<button role="tab" data-t="${i}" aria-selected="${i===k}">${MOD[i].tab}</button>`).join('');
+ $('#main').innerHTML=`<h2>${M.title}</h2><p class="mut">${M.info}</p><div class="card" id="data"><h3>Dane</h3>${M.form(S.D)}<div class="row"><button data-ex>${k==='lp'?'Przykład z kartki':'Przykład z egzaminu'}</button><button data-rand class="pri">Losuj nowe zadanie</button></div></div><div id="out"></div>`;calc()}
+function calc(){const M=MOD[cur],S=ST[cur];let R;try{R=S.R=M.solve(S.D)}catch(e){S.R=null;$('#out').innerHTML=`<p class="err" role="alert">${esc(e.message)}</p>`;return}
+ $('#out').innerHTML=`<form class="card" id="quiz"><h3>Twoje odpowiedzi</h3><p class="mut">Policz na kartce, wpisz i sprawdź. Możesz użyć przecinka albo ułamka, np. 110/27.</p>${R.q.map((q,i)=>`<div class="q"><label for="q${i}">${q[0]}</label><input id="q${i}" autocomplete="off"><b aria-live="polite"></b></div>`).join('')}<div class="row"><button class="pri">Sprawdź</button></div></form><h2>Rozwiązanie krok po kroku</h2><div class="row"><button id="next" class="pri"></button><button id="all">Pokaż całość</button><button id="hide">Ukryj</button></div><div id="steps"></div>`;steps()}
+function steps(){const S=ST[cur],n=Math.min(S.n,S.R.steps.length),L=S.R.steps.length;S.n=n;const box=$('#steps');while(box.children.length>n)box.lastChild.remove();for(let i=box.children.length;i<n;i++)box.insertAdjacentHTML('beforeend',`<section class="card"><h3>${i+1}. ${S.R.steps[i][0]}</h3>${S.R.steps[i][1]}</section>`);$('#next').textContent=n<L?`Pokaż krok ${n+1} z ${L}`:'To już wszystko';$('#next').disabled=n>=L}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const M=MOD[cur],S=ST[cur],d=b.dataset;
+ if(b.id==='theme'){const l=document.body.classList.toggle('light');b.textContent=l?'Ciemny motyw':'Jasny motyw'}
+ else if(d.t)show(d.t);else if('ex'in d){ST[cur]=null;show(cur)}else if('rand'in d){ST[cur]={D:M.rand(),n:0};show(cur)}
+ else if('add'in d){M.add(S.D);show(cur)}else if('del'in d){M.del(S.D);show(cur)}
+ else if(b.id==='next'){S.n++;steps()}else if(b.id==='all'){S.n=99;steps()}else if(b.id==='hide'){S.n=0;steps()}});
+document.addEventListener('input',e=>{if(e.target.closest('#data')){const S=ST[cur];S.D=MOD[cur].read($('#data'));S.n=0;calc()}});
+document.addEventListener('submit',e=>{e.preventDefault();ST[cur].R.q.forEach((q,i)=>{const s=$('#q'+i).value,o=$('#q'+i).nextElementSibling,ok=s.trim()&&q[1](s);o.textContent=!s.trim()?'brak odpowiedzi':ok?'✓ dobrze':'✗ spróbuj jeszcze';o.className=ok?'ok':'no'})});
+show(cur);
+</script>
+</body>
+</html>
