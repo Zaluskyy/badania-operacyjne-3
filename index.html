@@ -38,13 +38,24 @@ details{margin:0 0 14px}summary{cursor:pointer;color:var(--blue)}.pr{display:fle
 .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.15;font-size:.86em;margin:0 3px}.fr i{font-style:normal;padding:0 3px}.fr i+i{border-top:1px solid currentColor}
 #data input.in{border:2px solid var(--gr)}.note{border-left:3px solid var(--or);padding:2px 14px;margin:14px 0}.part b{color:var(--or)}.pm{border:0;background:none;padding:4px 6px;white-space:nowrap}.pm button{width:34px;height:34px;padding:0;font-size:20px;line-height:1;margin-right:4px}button:disabled{opacity:.4;cursor:default}.miss{border-style:dashed;color:var(--mut)}.miss b{color:var(--or)}.src{color:var(--mut);font-size:13px;margin:6px 0 0 17px;max-width:85ch}
 @media(max-width:640px){.wrap{padding:14px}.scroll svg{max-width:none}}
+/* zabezpieczenia: hasło na starcie i kurtyna po wyjściu kursorem */
+#login{position:fixed;inset:0;background:#121212;display:flex;align-items:center;justify-content:center;z-index:10000}
+#login input{width:280px;padding:10px;font-size:32px;text-align:center;border:none;border-bottom:2px solid #333;border-radius:0;background:transparent;color:#fff;outline:none;letter-spacing:10px}
+#login input:focus{border-bottom-color:#3498db}
+#blackout{position:fixed;inset:0;background:#000;z-index:20000;display:none}
+#app{display:none}
+@media(max-width:768px){#login,#blackout{display:none!important}#app{display:block!important}}
 </style>
 </head>
 <body>
+<div id="login"><input type="password" id="pass" placeholder="***" autocomplete="off" aria-label="Hasło"></div>
+<div id="blackout"></div>
+<div id="app">
 <div class="wrap">
 <header><h1>Badania operacyjne – trener zadań</h1><button id="theme">Jasny motyw</button></header>
 <nav role="tablist" id="nav"></nav>
 <main id="main"></main>
+</div>
 </div>
 <script>
 'use strict';
@@ -306,6 +317,17 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='code')load()});
 document.addEventListener('input',e=>{if(e.target.closest('#data')&&e.target.id!=='code'&&!e.target.closest('.pr')){const S=ST[cur];if(cur==='lp'){(S.hand=S.hand||[]).push(e.target.getAttribute('aria-label'));e.target.classList.remove('in')}S.D=MOD[cur].read($('#data'));S.on=false;$('#out').innerHTML=''}});
 show(cur);
+/* ---------- hasło na starcie i kurtyna (jak w badania-operacyjne-2) ---------- */
+const isMobile=innerWidth<=768||/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+let loggedIn=isMobile;
+const unlock=()=>{$('#login').style.display='none';$('#app').style.display='block'};
+if(isMobile)unlock();else $('#pass').focus();
+$('#pass').addEventListener('input',e=>{if(e.target.value==='kurwa'){loggedIn=true;unlock()}});
+document.addEventListener('mouseleave',()=>{if(loggedIn&&!isMobile)$('#blackout').style.display='block'});
+document.addEventListener('mouseenter',e=>{if(!loggedIn||isMobile)return;
+ /* powrót przez prawą krawędź albo prawą 1/3 górnej krawędzi zostawia czarny ekran */
+ const right=e.clientX>=innerWidth-30,topRight=e.clientY<=30&&e.clientX>=innerWidth*.66;
+ if(!right&&!topRight)$('#blackout').style.display='none'});
 </script>
 </body>
 </html>
